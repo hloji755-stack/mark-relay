@@ -62,7 +62,7 @@ STATE = None
 
 # Steroid-style client auth application identity. Overridable from env so
 # Kanha can rotate credentials without touching code.
-APP_NAME = "Hiji"
+APP_NAME = "Mark"
 APP_OWNER_ID = "own_b58721ae948e4f9a"
 APP_SECRET = "sec_c02584b2be093dd3c8c02d2b96f166ee"
 APP_VERSION = "1.0.0"
@@ -1814,6 +1814,8 @@ def init() -> None:
     PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     KEY_SECRET = os.environ.get("KEY_SECRET", "").strip()
     APP_NAME = os.environ.get("APP_NAME", APP_NAME).strip() or APP_NAME
+    # Brand locked to Mark (multi-app generic relay).
+    APP_NAME = "Mark"
     APP_OWNER_ID = os.environ.get("APP_OWNER_ID", APP_OWNER_ID).strip() or APP_OWNER_ID
     APP_SECRET = os.environ.get("APP_SECRET", APP_SECRET).strip() or APP_SECRET
     APP_VERSION = os.environ.get("APP_VERSION", APP_VERSION).strip() or APP_VERSION
@@ -1860,6 +1862,21 @@ def init() -> None:
     print(f"[init] owner_bound={STATE.owner_chat_id is not None} admins={len(STATE.admins)} keys={len(STATE.keys)} app={APP_NAME}/{APP_ID} session_ttl={SESSION_TTL_SECONDS}s public_url={PUBLIC_URL or '-'}")
 
 
+def keepalive_loop() -> None:
+    """Ping our own public URL every 10 minutes so Render's free tier stays awake."""
+    base = (os.environ.get("RENDER_EXTERNAL_URL") or PUBLIC_URL or "").strip().rstrip("/")
+    if not base:
+        return
+    target = base + "/healthz"
+    while True:
+        time.sleep(600)
+        try:
+            with urllib.request.urlopen(target, timeout=20) as resp:
+                resp.read(64)
+        except Exception as exc:
+            print(f"[keepalive] ping failed: {exc}", flush=True)
+
+
 def main() -> int:
     if not os.environ.get("BOT_TOKEN", "").strip():
         print("BOT_TOKEN env is required", file=sys.stderr)
@@ -1867,6 +1884,8 @@ def main() -> int:
     init()
     port = int(os.environ.get("PORT", "8080"))
     threading.Thread(target=telegram_loop, name="telegram-poll", daemon=True).start()
+    if os.environ.get("RENDER") or os.environ.get("RENDER_EXTERNAL_URL"):
+        threading.Thread(target=keepalive_loop, name="keepalive", daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     print(f"[init] listening on 0.0.0.0:{port}", flush=True)
