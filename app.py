@@ -511,19 +511,168 @@ def tg_api(method: str, payload=None, body: bytes = None, content_type: str = No
         return {"ok": False, "error_code": 502, "description": str(error)[:300]}
 
 
+# Telegram Premium custom emoji (custom_emoji entities / icon_custom_emoji_id).
+# Sending works when the bot owner has Telegram Premium; clients that cannot
+# render custom emoji show the plain unicode fallback. IDs come from public
+# custom emoji packs (TgAndroidIcons / vector_icons_by_fStikBot etc.).
+PREMIUM_EMOJI = {
+    "🔑": "6005570495603282482",
+    "📱": "5985833664884250583",
+    "📊": "5870921681735781843",
+    "🆔": "5870994129244131212",
+    "🪪": "5967548335542767952",
+    "📖": "5877597667231534929",
+    "🧾": "5877597667231534929",
+    "❓": "5873121512445187130",
+    "👑": "5807868868886009920",
+    "⚙️": "5870982283724328568",
+    "⚙": "5870982283724328568",
+    "⚡️": "5843553939672274145",
+    "⚡": "5843553939672274145",
+    "📍": "6042011682497106307",
+    "🔐": "6037249452824072506",
+    "🔒": "6037249452824072506",
+    "🔓": "6037496202990194718",
+    "📷": "5778335621491723621",
+    "🖼": "6035128606563241721",
+    "📄": "5870528606328852614",
+    "📁": "5870528606328852614",
+    "📂": "5870528606328852614",
+    "💻": "5282843764451195532",
+    "🖥": "5282843764451195532",
+    "🏠": "5873147866364514353",
+    "🔄": "5258420634785947640",
+    "🔀": "5258420634785947640",
+    "🎉": "6041731551845159060",
+    "⏱": "5983150113483134607",
+    "⏰": "5983150113483134607",
+    "⏳": "5451732530048802485",
+    "🌐": "5399898266265475100",
+    "🧩": "5778672437122045013",
+    "🛰": "5282843764451195532",
+    "📡": "5988023995125993550",
+    "🛠": "5988023995125993550",
+    "⛔️": "5339233635620899144",
+    "⛔": "5339233635620899144",
+    "🚫": "5339233635620899144",
+    "✅": "5870633910337015697",
+    "🟢": "5870633910337015697",
+    "❌": "5870657884844462243",
+    "⚪️": "5229113891081956317",
+    "⚪": "5229113891081956317",
+    "👥": "5870772616305839506",
+    "👤": "5870994129244131212",
+    "🛡": "5926783847453692661",
+    "🔍": "5258274739041883702",
+    "💎": "5807465992363710697",
+    "🔥": "6008118472066732010",
+    "⭐️": "5874948844935974490",
+    "⭐": "5874948844935974490",
+    "🚀": "5445284980978621387",
+    "🎯": "5350460637182993292",
+    "💬": "5793933761594789855",
+    "📬": "5985817223749439505",
+    "📭": "5985817223749439505",
+    "✉️": "5985817223749439505",
+    "✍️": "5870753782874246579",
+    "📝": "5870753782874246579",
+    "📦": "5884479287171485878",
+    "☕️": "5870764288364252592",
+    "☕": "5870764288364252592",
+    "🤖": "6030400221232501136",
+    "💉": "5988023995125993550",
+    "🎛": "5870982283724328568",
+    "➕": "5775937998948404844",
+    "➖": "5229113891081956317",
+    "👁": "6037397706505195857",
+    "💡": "5258216851472654189",
+    "🧠": "5314413943035278948",
+    "🔔": "6039486778597970865",
+    "🎁": "6032644646587338669",
+    "📌": "5397782960512444700",
+    "💾": "5884448719889240368",
+    "🔗": "5769289093221454192",
+    "📎": "6039451237743595514",
+    "🗑": "5870875489362513438",
+    "🖋": "5870676941614354370",
+    "🎨": "5814690801665446789",
+    "ℹ️": "6028435952299413210",
+    "ℹ": "6028435952299413210",
+}
+_PREMIUM_KEYS = sorted(PREMIUM_EMOJI, key=len, reverse=True)
+
+
+def premium_entities(text: str):
+    """Build custom_emoji entities (UTF-16 offsets) for known emoji in text."""
+    entities = []
+    if not text:
+        return entities
+    index = 0
+    offset = 0
+    length = len(text)
+    while index < length:
+        hit = None
+        for key in _PREMIUM_KEYS:
+            if text.startswith(key, index):
+                hit = key
+                break
+        if hit is not None:
+            units = len(hit.encode("utf-16-le")) // 2
+            entities.append({
+                "type": "custom_emoji",
+                "offset": offset,
+                "length": units,
+                "custom_emoji_id": PREMIUM_EMOJI[hit],
+            })
+            offset += units
+            index += len(hit)
+        else:
+            offset += 2 if ord(text[index]) > 0xFFFF else 1
+            index += 1
+    return entities
+
+
+def premium_button(text: str, callback_data: str, emoji_key: str, style: str = None) -> dict:
+    button = {"text": text, "callback_data": callback_data}
+    emoji_id = PREMIUM_EMOJI.get(emoji_key)
+    if emoji_id:
+        button["icon_custom_emoji_id"] = emoji_id
+    if style:
+        button["style"] = style
+    return button
+
+
+def premium_kbutton(text: str, emoji_key: str = None, style: str = None) -> dict:
+    button = {"text": text}
+    emoji_id = PREMIUM_EMOJI.get(emoji_key) if emoji_key else None
+    if emoji_id:
+        button["icon_custom_emoji_id"] = emoji_id
+    if style:
+        button["style"] = style
+    return button
+
+
 def tg_send_message(chat_id: int, text: str, retries: int = 3, reply_markup=None) -> dict:
     if not text:
         text = "(empty)"
+    cut = text[:MAX_TEXT_CHARS]
+    entities = premium_entities(cut)
     last = {"ok": False, "description": "not sent"}
     for attempt in range(retries):
         payload = {
             "chat_id": chat_id,
-            "text": text[:MAX_TEXT_CHARS],
+            "text": cut,
             "disable_web_page_preview": True,
         }
+        if entities:
+            payload["entities"] = entities
         if reply_markup is not None:
             payload["reply_markup"] = reply_markup
         last = tg_api("sendMessage", payload)
+        if not last.get("ok") and last.get("error_code") == 400 and entities:
+            # Fallback: never lose the message if a custom emoji is rejected.
+            payload.pop("entities", None)
+            last = tg_api("sendMessage", payload)
         if last.get("ok"):
             return last
         code = last.get("error_code", 0)
@@ -540,15 +689,22 @@ def tg_send_message(chat_id: int, text: str, retries: int = 3, reply_markup=None
 def tg_edit_message(chat_id: int, message_id, text: str, reply_markup=None) -> dict:
     if not message_id:
         return tg_send_message(chat_id, text, reply_markup=reply_markup)
+    cut = text[:MAX_TEXT_CHARS]
+    entities = premium_entities(cut)
     payload = {
         "chat_id": chat_id,
         "message_id": message_id,
-        "text": text[:MAX_TEXT_CHARS],
+        "text": cut,
         "disable_web_page_preview": True,
     }
+    if entities:
+        payload["entities"] = entities
     if reply_markup is not None:
         payload["reply_markup"] = reply_markup
     result = tg_api("editMessageText", payload)
+    if not result.get("ok") and result.get("error_code") == 400 and entities:
+        payload.pop("entities", None)
+        result = tg_api("editMessageText", payload)
     if not result.get("ok") and "not modified" in str(result.get("description", "")).lower():
         return {"ok": True}
     return result
@@ -908,6 +1064,14 @@ def device_lines(chat_id=None, owner_view: bool = True):
 
 
 REPLY_MENU_MAP = {
+    "New Key": "/newkey device",
+    "Devices": "/ls",
+    "Status": "/status",
+    "My ID": "/myid",
+    "Guide": "/info",
+    "Admins": "/admins",
+    "Help": "/help",
+    # legacy emoji labels from the first keyboard version
     "🔑 New Key": "/newkey device",
     "📱 Devices": "/ls",
     "📊 Status": "/status",
@@ -920,12 +1084,12 @@ REPLY_MENU_MAP = {
 
 def reply_menu_keyboard(owner_view: bool):
     rows = [
-        ["🔑 New Key", "📱 Devices"],
-        ["📊 Status", "🆔 My ID"],
-        ["📖 Guide", "❓ Help"],
+        [premium_kbutton("New Key", "🔑", "success"), premium_kbutton("Devices", "📱", "primary")],
+        [premium_kbutton("Status", "📊", "primary"), premium_kbutton("My ID", "🆔", "primary")],
+        [premium_kbutton("Guide", "📖", "primary"), premium_kbutton("Help", "❓", "primary")],
     ]
     if owner_view:
-        rows.append(["👑 Admins"])
+        rows.append([premium_kbutton("Admins", "👑", "primary")])
     return {
         "keyboard": rows,
         "resize_keyboard": True,
@@ -936,37 +1100,37 @@ def reply_menu_keyboard(owner_view: bool):
 
 def inline_menu_keyboard(owner_view: bool):
     rows = [
-        [{"text": "🔑 New Key", "callback_data": "m:newkey"}, {"text": "📱 Devices", "callback_data": "m:ls"}],
-        [{"text": "📊 Status", "callback_data": "m:status"}, {"text": "🆔 My ID", "callback_data": "m:myid"}],
-        [{"text": "📖 Guide", "callback_data": "m:info"}, {"text": "❓ Help", "callback_data": "m:help"}],
+        [premium_button("New Key", "m:newkey", "🔑", "success"), premium_button("Devices", "m:ls", "📱", "primary")],
+        [premium_button("Status", "m:status", "📊", "primary"), premium_button("My ID", "m:myid", "🆔", "primary")],
+        [premium_button("Guide", "m:info", "📖", "primary"), premium_button("Help", "m:help", "❓", "primary")],
     ]
     if owner_view:
-        rows.append([{"text": "👑 Admins", "callback_data": "m:admins"}])
+        rows.append([premium_button("Admins", "m:admins", "👑", "primary")])
     return {"inline_keyboard": rows}
 
 
 def device_actions_keyboard(kid: str):
     return {"inline_keyboard": [
         [
-            {"text": "⚡️ Ping", "callback_data": f"d:{kid}:ping"},
-            {"text": "📍 Info", "callback_data": f"d:{kid}:info"},
-            {"text": "🔐 Grant", "callback_data": f"d:{kid}:grant"},
+            premium_button("Ping", f"d:{kid}:ping", "⚡️", "success"),
+            premium_button("Info", f"d:{kid}:info", "ℹ️", "primary"),
+            premium_button("Grant", f"d:{kid}:grant", "🔐", "primary"),
         ],
         [
-            {"text": "📷 Cam Front", "callback_data": f"d:{kid}:cam front"},
-            {"text": "📸 Cam Back", "callback_data": f"d:{kid}:cam back"},
+            premium_button("Cam Front", f"d:{kid}:cam front", "📷", "primary"),
+            premium_button("Cam Back", f"d:{kid}:cam back", "📷", "primary"),
         ],
         [
-            {"text": "🖼 Gallery 6", "callback_data": f"d:{kid}:gallery 6"},
-            {"text": "📄 PDF 5", "callback_data": f"d:{kid}:pdf 5"},
+            premium_button("Gallery 6", f"d:{kid}:gallery 6", "🖼", "primary"),
+            premium_button("PDF 5", f"d:{kid}:pdf 5", "📄", "primary"),
         ],
         [
-            {"text": "💻 Shell help", "callback_data": f"d:{kid}:shellhelp"},
-            {"text": "📂 Get help", "callback_data": f"d:{kid}:gethelp"},
+            premium_button("Shell help", f"d:{kid}:shellhelp", "💻", "primary"),
+            premium_button("Get help", f"d:{kid}:gethelp", "📂", "primary"),
         ],
         [
-            {"text": "📱 Devices", "callback_data": "m:ls"},
-            {"text": "🏠 Menu", "callback_data": "m:menu"},
+            premium_button("Devices", "m:ls", "📱", "primary"),
+            premium_button("Menu", "m:menu", "🏠", "primary"),
         ],
     ]}
 
@@ -979,20 +1143,25 @@ def devices_inline_keyboard(chat_id, owner_view: bool):
             continue
         dev = get_device(kid)
         online = bool(dev.last_seen and now - dev.last_seen < ONLINE_WINDOW_SECONDS)
-        dot = "🟢" if online else "⚪️"
         label = dev.label or "device"
-        rows.append([{"text": f"{dot} {label} · {kid}", "callback_data": f"d:{kid}:menu"}])
+        state = "online" if online else "offline"
+        rows.append([premium_button(
+            f"{label} · {kid} · {state}",
+            f"d:{kid}:menu",
+            "📱",
+            "success" if online else "primary",
+        )])
     rows.append([
-        {"text": "🔄 Refresh", "callback_data": "m:ls"},
-        {"text": "🏠 Menu", "callback_data": "m:menu"},
+        premium_button("Refresh", "m:ls", "🔄", "primary"),
+        premium_button("Menu", "m:menu", "🏠", "primary"),
     ])
     return {"inline_keyboard": rows}
 
 
 def newkey_inline_keyboard():
     return {"inline_keyboard": [
-        [{"text": "📱 Devices", "callback_data": "m:ls"}, {"text": "📊 Status", "callback_data": "m:status"}],
-        [{"text": "📖 Guide", "callback_data": "m:info"}, {"text": "🏠 Menu", "callback_data": "m:menu"}],
+        [premium_button("Devices", "m:ls", "📱", "primary"), premium_button("Status", "m:status", "📊", "primary")],
+        [premium_button("Guide", "m:info", "📖", "primary"), premium_button("Menu", "m:menu", "🏠", "primary")],
     ]}
 
 
