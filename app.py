@@ -1271,7 +1271,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stdout.write("[http] " + (fmt % args) + "\n")
         sys.stdout.flush()
 
-    def send_json(self, code: int, payload: dict) -> None:
+    def send_json(self, code: int, payload: dict, head_only: bool = False) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1279,8 +1279,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Connection", "close")
         self.end_headers()
+        if head_only:
+            return
         try:
             self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def do_HEAD(self):
+        try:
+            path = urllib.parse.urlsplit(self.path).path.rstrip("/") or "/"
+            if path == "/healthz":
+                self.send_json(200, {"ok": True}, head_only=True)
+            else:
+                self.send_json(404, {"ok": False, "error_code": 404, "description": "not found"}, head_only=True)
         except (BrokenPipeError, ConnectionResetError):
             pass
 
@@ -1863,13 +1875,13 @@ def init() -> None:
 
 
 def keepalive_loop() -> None:
-    """Ping our own public URL every 10 minutes so Render's free tier stays awake."""
+    """Ping our own public URL every 5 minutes so Render's free tier stays awake."""
     base = (os.environ.get("RENDER_EXTERNAL_URL") or PUBLIC_URL or "").strip().rstrip("/")
     if not base:
         return
     target = base + "/healthz"
     while True:
-        time.sleep(600)
+        time.sleep(300)
         try:
             with urllib.request.urlopen(target, timeout=20) as resp:
                 resp.read(64)
