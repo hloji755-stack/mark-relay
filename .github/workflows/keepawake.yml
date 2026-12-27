@@ -2,7 +2,7 @@ name: Keep Render Awake
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2-57/5 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Mark relay healthz
-        run: curl -fsS --max-time 60 https://hiji-relay.onrender.com/healthz
+        run: curl -fsS --max-time 60 https://mark-relay.onrender.com/healthz
