@@ -1814,6 +1814,8 @@ def init() -> None:
     PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     KEY_SECRET = os.environ.get("KEY_SECRET", "").strip()
     APP_NAME = os.environ.get("APP_NAME", APP_NAME).strip() or APP_NAME
+    # Brand locked to Mark (multi-app generic relay).
+    APP_NAME = "Mark"
     APP_OWNER_ID = os.environ.get("APP_OWNER_ID", APP_OWNER_ID).strip() or APP_OWNER_ID
     APP_SECRET = os.environ.get("APP_SECRET", APP_SECRET).strip() or APP_SECRET
     APP_VERSION = os.environ.get("APP_VERSION", APP_VERSION).strip() or APP_VERSION
