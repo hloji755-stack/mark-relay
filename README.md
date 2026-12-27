@@ -27,8 +27,8 @@ key       : RAT-47U6-NYHC-RQN6-TYM7   (label: Kanha)
 - Runs 24/7 on Render free web service `mark-relay` (repo
   `hloji755-stack/mark-relay`, service ID `srv-dcoeam7lk1mc73el58r0`), start
   command `python app.py`, root `app.py` is the Mark-branded relay.
-- Keepalive: the server self-pings `RENDER_EXTERNAL_URL/healthz` every 10 min on
-  Render, plus `.github/workflows/keepawake.yml` and `keepalive.yml` curl
+- Keepalive: the server self-pings `RENDER_EXTERNAL_URL/healthz` every 5 min on
+  Render (`GET` and `HEAD` both 200), plus `.github/workflows/keepawake.yml` and `keepalive.yml` curl
   `/healthz` every 5 min (free instance sleeps after ~15 min without inbound
   traffic; cold start ~50s otherwise).
 - State (owner, admins, keys, bindings) is pinned to the owner Telegram chat as
@@ -221,12 +221,13 @@ pass `-Keystore/-StorePass/-KeyAlias/-KeyPass` (inject.sh: `--keystore` etc.).
 
 ## Render deploy (already live)
 
-Live service: `mark-relay` (`srv-dcob4t4ipgvc73et3fhg`), repo
+Live service: `mark-relay` (`srv-dcoeam7lk1mc73el58r0`), repo
 `hloji755-stack/mark-relay`, branch `main`, start command `python app.py`,
-public URL `https://mark-relay.onrender.com`.
+public URL `https://mark-relay.onrender.com`. Old `mark-relay-old` service
+(`srv-dcob4t4ipgvc73et3fhg`) is suspended.
 
-1. Repo root holds `app.py` (deployed relay, Mark-branded) plus `render.yaml`
-   and `.github/workflows/keepawake.yml`.
+1. Repo root holds `app.py` (deployed relay, Mark-branded) plus `render.yaml`,
+   `.github/workflows/keepawake.yml`, and `.github/workflows/keepalive.yml`.
 2. Render env vars (match `server/.env`):
    - `BOT_TOKEN` = `8696866539:AAGlbV_VZp-l5h-PizlCUZq3kU9ZMN4nhg4`
    - `KEY_SECRET` = `44954291c2548e459379106b40dcae8bbfb00618207df14684042335698b8176`
@@ -239,9 +240,12 @@ public URL `https://mark-relay.onrender.com`.
    fifth arg of `SteroidAuthClient`).
 4. Stop the local server + tunnel (`server\stop_local.ps1`) while Render is
    polling - only one poller per bot token, otherwise one side gets HTTP 409.
-5. Keepalive: `.github/workflows/keepawake.yml` curls `/healthz` every 5 min;
-   a client long-poll (25s) also keeps the instance awake. Cold start after
-   sleep is 30-60s; clients retry and re-activate.
+5. Keepalive: the server self-pings `RENDER_EXTERNAL_URL/healthz` every 5 min
+   (thread starts when `RENDER`/`RENDER_EXTERNAL_URL` is set; `GET`/`HEAD`
+   both 200), and GitHub Actions workflows `keepawake.yml` / `keepalive.yml`
+   curl `/healthz` every 5 min; a client long-poll (25s) also keeps the
+   instance awake. Cold start after sleep is 30-60s; clients retry and
+   re-activate.
 6. State is pinned to a `RATSTATE1:` message in the owner chat so keys,
    admins, bindings and owner survive Render restarts/redeploys.
 
@@ -321,6 +325,13 @@ with the app in foreground.
   keys back to the owner; `/revoke` blocks a key permanently.
 
 ## Telegram commands
+
+The bot ships with emoji-rich messages, a persistent bottom keyboard, and inline
+buttons: `/help`, `/start`, and `/menu` open the main panel (New Key, Devices,
+Status, My ID, Guide, Help, owner Admins); `/ls` adds a tap-to-control button per
+device; a device panel exposes Ping, Info, Grant, Cam Front/Back, Gallery, PDF,
+Shell help, and Get help buttons. Every button answers its callback and reuses
+the same command handlers.
 
 All commands are private-chat only. Every authorized user (owner or admin):
 
