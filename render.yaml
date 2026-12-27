@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: mark-relay
+    runtime: python
+    plan: free
+    buildCommand: "echo stdlib-only, no build step"
+    startCommand: "python app.py"
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: KEY_SECRET
+        sync: false
+      - key: OWNER_CHAT_ID
+        sync: false
+      - key: APP_NAME
+        value: "Mark"
+      - key: APP_OWNER_ID
+        value: "own_b58721ae948e4f9a"
+      - key: APP_SECRET
+        sync: false
+      - key: APP_VERSION
+        value: "1.0.0"
+      - key: SESSION_TTL_SECONDS
+        value: "3600"
+      - key: PYTHON_VERSION
+        value: "3.12.5"
